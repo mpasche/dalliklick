@@ -1,3 +1,3 @@
 'use strict';
 
-const APP_VERSION = '0.2.7';
+const APP_VERSION = '0.2.8';

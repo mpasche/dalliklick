@@ -532,8 +532,7 @@ input[type="range"] {
 }
 
 .image-navigation {
-    display: grid;
-    grid-template-columns: minmax(0, auto) auto minmax(0, auto);
+    display: flex;
     justify-content: center;
     align-items: center;
     gap: .5rem;
@@ -549,6 +548,7 @@ input[type="range"] {
 /* --- Game controls --- */
 .game-controls {
     grid-area: game-controls;
+    min-width: 0;
 }
 
 .progress-toggle {
@@ -685,13 +685,13 @@ input[type="range"] {
         grid-area: 1 / 1;
     }
 
+    .game-controls {
+        overflow-wrap: anywhere;
+    }
+
     .column-labels,
     .row-labels {
         display: none;
-    }
-
-    .game-controls {
-        overflow-wrap: anywhere;
     }
 
     .notification {

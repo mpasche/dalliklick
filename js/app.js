@@ -16,7 +16,7 @@
         'empty-board', 'board-area', 'board-frame', 'column-labels', 'row-labels',
         'board', 'image', 'swirl-canvas', 'tiles', 'distort-map',
         'image-navigation', 'previous-button', 'image-position', 'next-button',
-        'progress-toggle', 'play-button', 'reveal-button', 'reset-button',
+        'game-controls', 'progress-toggle', 'play-button', 'reveal-button', 'reset-button',
     ].map((id) => [id, document.getElementById(id)]));
 
     const themeInputs = document.querySelectorAll('input[name="theme"]');
@@ -93,6 +93,7 @@
             element.textContent = I18n.translate(language, element.dataset.i18n);
         });
         elements['image'].alt = I18n.translate(language, 'image.alt');
+        elements['progress-toggle'].title = I18n.translate(language, 'progress-toggle.title');
     }
 
     /**
@@ -287,29 +288,28 @@
         const state = GameEngine.gameState(game);
         const noImage = state === GameEngine.GameState.NO_IMAGE;
         const completed = state === GameEngine.GameState.COMPLETED;
-        const {completed: completedCount, total} = GameEngine.gameProgress(game);
+        const progress = GameEngine.gameProgress(game);
 
         elements['image-navigation'].hidden = noImage || session.selection.images.length <= 1;
-        elements['previous-button'].disabled = loading || noImage || session.selection.images.length <= 1;
-        elements['next-button'].disabled = loading || noImage || session.selection.images.length <= 1;
+        elements['previous-button'].disabled = loading;
+        elements['next-button'].disabled = loading;
         elements['image-position'].textContent = I18n.translate(session.preferences.language, 'image.position',
             {index: session.selection.index + 1, total: session.selection.images.length});
 
-        elements['progress-toggle'].hidden = noImage;
-        elements['progress-toggle'].title = I18n.translate(session.preferences.language, 'progress-toggle.title');
+        elements['game-controls'].hidden = noImage;
         elements['progress-toggle'].textContent = session.preferences.progressAsPercent
             ? new Intl.NumberFormat(session.preferences.language,
                 {style: 'percent', maximumFractionDigits: 0})
-                .format(Math.min(completedCount / total, completed ? 1 : 0.99))
-            : `${completedCount}/${total}`;
+                .format(Math.min(progress.completed / progress.total, completed ? 1 : 0.99))
+            : `${progress.completed}/${progress.total}`;
 
         elements['play-button'].hidden = !GameEngine.isAutomatic(game);
-        elements['play-button'].disabled = loading || noImage || completed;
+        elements['play-button'].disabled = loading || completed;
         elements['play-button'].textContent = I18n.translate(session.preferences.language,
             GameEngine.isAutoRunning(game) ? 'button.pause' : 'button.start');
 
-        elements['reveal-button'].disabled = loading || noImage || completed;
-        elements['reset-button'].disabled = loading || noImage;
+        elements['reveal-button'].disabled = loading || completed;
+        elements['reset-button'].disabled = loading;
     }
 
     /**
