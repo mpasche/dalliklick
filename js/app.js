@@ -23,10 +23,6 @@
     const languageInputs = document.querySelectorAll('input[name="language"]');
     const gameModeInputs = document.querySelectorAll('input[name="game-mode"]');
     const gridModeInputs = document.querySelectorAll('input[name="grid-mode"]');
-    const canvasEffects = Object.freeze({
-        [GameEngine.Effect.PIXELATE]: Effects.drawPixelate,
-        [GameEngine.Effect.SWIRL]: Effects.drawSwirl,
-    });
 
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
         ? Session.Theme.DARK
@@ -242,11 +238,6 @@
             return;
         }
 
-        const drawEffect = canvasEffects[currentGame.effect.type];
-        if (!drawEffect) {
-            return;
-        }
-
         if (previousGame.mode === currentGame.mode &&
             previousGame.effect.type === currentGame.effect.type &&
             previousGame.effect.remainingSteps === currentGame.effect.remainingSteps &&
@@ -255,7 +246,14 @@
             return;
         }
 
-        drawEffect(elements['effect-canvas'], pixelCache, strength);
+        switch (currentGame.effect.type) {
+            case GameEngine.Effect.PIXELATE:
+                Effects.drawPixelate(elements['effect-canvas'], pixelCache, strength);
+                break;
+            case GameEngine.Effect.SWIRL:
+                Effects.drawSwirl(elements['effect-canvas'], pixelCache, strength);
+                break;
+        }
     }
 
     /**
