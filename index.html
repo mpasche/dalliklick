@@ -126,9 +126,10 @@
                     <h2><span class="step">03</span> <label for="effect" data-i18n="effect.heading">Effect</label></h2>
                     <select id="effect">
                         <option value="blur" data-i18n="effect.blur">Blur</option>
-                        <option value="distort" data-i18n="effect.distort">Distort</option>
-                        <option value="zoom" data-i18n="effect.zoom">Zoom</option>
+                        <option value="pixelate" data-i18n="effect.pixelate">Pixelation</option>
+                        <option value="distort" data-i18n="effect.distort">Distortion</option>
                         <option value="swirl" data-i18n="effect.swirl">Swirl</option>
+                        <option value="zoom" data-i18n="effect.zoom">Zoom</option>
                     </select>
                     <label class="range-label" for="effect-steps">
                         <span data-i18n="effect.steps">Steps</span>
@@ -161,7 +162,7 @@
                     <div class="row-labels" id="row-labels"></div>
                     <div class="board" id="board">
                         <img id="image" draggable="false" alt="Your uploaded image">
-                        <canvas id="swirl-canvas"></canvas>
+                        <canvas id="effect-canvas"></canvas>
                         <div class="tiles" id="tiles"></div>
                     </div>
                 </div>

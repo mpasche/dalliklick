@@ -14,7 +14,7 @@
         'automatic-settings', 'interval-name', 'interval', 'interval-text',
         'notification', 'message',
         'empty-board', 'board-area', 'board-frame', 'column-labels', 'row-labels',
-        'board', 'image', 'swirl-canvas', 'tiles', 'distort-map',
+        'board', 'image', 'effect-canvas', 'tiles', 'distort-map',
         'image-navigation', 'previous-button', 'image-position', 'next-button',
         'game-controls', 'progress-toggle', 'play-button', 'reveal-button', 'reset-button',
     ].map((id) => [id, document.getElementById(id)]));
@@ -23,6 +23,10 @@
     const languageInputs = document.querySelectorAll('input[name="language"]');
     const gameModeInputs = document.querySelectorAll('input[name="game-mode"]');
     const gridModeInputs = document.querySelectorAll('input[name="grid-mode"]');
+    const canvasEffects = Object.freeze({
+        [GameEngine.Effect.PIXELATE]: Effects.drawPixelate,
+        [GameEngine.Effect.SWIRL]: Effects.drawSwirl,
+    });
 
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
         ? Session.Theme.DARK
@@ -142,15 +146,6 @@
     }
 
     /**
-     * @param {Game} game
-     * @returns {boolean} Whether effect mode has the swirl effect selected.
-     */
-    function isSwirl(game) {
-        return game.mode === GameEngine.GameMode.EFFECT &&
-            game.effect.type === GameEngine.Effect.SWIRL;
-    }
-
-    /**
      * Updates the UI, rebuilding the board only when its image or grid changes.
      * @param {SessionState} currentSession - Session after the update.
      * @param {SessionState} previousSession - Session before the update.
@@ -236,16 +231,75 @@
     }
 
     /**
-     * Updates tile visibility and effects, using the active pixel cache for swirl rendering.
+     * Draws a canvas effect only when it is visible and its inputs have changed.
      * @param {Game} currentGame - Game to display.
-     * @param {Game} previousGame - Game before the update, used to avoid redundant swirl drawing.
+     * @param {Game} previousGame - Game before the update.
+     * @param {number} strength - Current effect strength.
+     * @returns {void}
+     */
+    function renderCanvasEffect(currentGame, previousGame, strength) {
+        if (!currentGame.image || strength <= 0) {
+            return;
+        }
+
+        const drawEffect = canvasEffects[currentGame.effect.type];
+        if (!drawEffect) {
+            return;
+        }
+
+        if (previousGame.mode === currentGame.mode &&
+            previousGame.effect.type === currentGame.effect.type &&
+            previousGame.effect.remainingSteps === currentGame.effect.remainingSteps &&
+            previousGame.effect.steps === currentGame.effect.steps &&
+            previousGame.image === currentGame.image) {
+            return;
+        }
+
+        drawEffect(elements['effect-canvas'], pixelCache, strength);
+    }
+
+    /**
+     * Updates effect strength and draws canvas effects.
+     * @param {Game} currentGame - Game to display.
+     * @param {Game} previousGame - Game before the update.
+     * @param {number} strength - Current effect strength.
+     * @returns {void}
+     */
+    function renderEffect(currentGame, previousGame, strength) {
+        elements['board'].style.setProperty('--strength', String(strength));
+        elements['distort-map'].setAttribute('scale', String(strength * Effects.MAX_DISTORT_SCALE));
+        renderCanvasEffect(currentGame, previousGame, strength);
+    }
+
+    /**
+     * Updates tile visibility.
+     * @param {Game} game - Game to display.
+     * @param {boolean} loading - Whether image processing blocks tile interaction.
+     * @returns {void}
+     */
+    function renderTiles(game, loading) {
+        const automatic = GameEngine.isAutomatic(game);
+        const inProgress = GameEngine.gameState(game) === GameEngine.GameState.IN_PROGRESS;
+
+        for (const button of elements['tiles'].children) {
+            const row = Number(button.dataset.row);
+            const column = Number(button.dataset.column);
+            const hidden = GameEngine.isHidden(game, row, column);
+            button.classList.toggle('hidden', hidden);
+            button.disabled = loading || automatic || !inProgress || !hidden;
+        }
+    }
+
+    /**
+     * Updates tile visibility and effects, using cached pixels for canvas effects.
+     * @param {Game} currentGame - Game to display.
+     * @param {Game} previousGame - Game before the update.
      * @param {boolean} loading - Whether image processing blocks tile interaction.
      * @returns {void}
      */
     function renderGame(currentGame, previousGame, loading) {
         const effectMode = currentGame.mode === GameEngine.GameMode.EFFECT;
-        const automatic = GameEngine.isAutomatic(currentGame);
-        const inProgress = GameEngine.gameState(currentGame) === GameEngine.GameState.IN_PROGRESS;
+        const strength = GameEngine.effectStrength(currentGame);
 
         elements['board-frame'].dataset.mode = currentGame.mode;
         elements['empty-board'].hidden = currentGame.image !== null;
@@ -253,27 +307,12 @@
         elements['row-labels'].hidden = effectMode;
         elements['column-labels'].hidden = effectMode;
         elements['tiles'].hidden = effectMode;
-        if (!effectMode) {
-            for (const button of elements['tiles'].children) {
-                const row = Number(button.dataset.row);
-                const column = Number(button.dataset.column);
-                const hidden = GameEngine.isHidden(currentGame, row, column);
-                button.classList.toggle('hidden', hidden);
-                button.disabled = loading || automatic || !inProgress || !hidden;
-            }
-        }
-
-        const strength = GameEngine.effectStrength(currentGame);
-
         elements['board'].dataset.effect = effectMode && strength > 0 ? currentGame.effect.type : 'none';
-        elements['board'].style.setProperty('--strength', String(strength));
-        elements['distort-map'].setAttribute('scale', String(strength * Effects.MAX_DISTORT_SCALE));
-        if (currentGame.image && isSwirl(currentGame) && strength > 0 &&
-            (!isSwirl(previousGame) ||
-                previousGame.effect.remainingSteps !== currentGame.effect.remainingSteps ||
-                previousGame.effect.steps !== currentGame.effect.steps ||
-                previousGame.image !== currentGame.image)) {
-            Effects.drawSwirl(elements['swirl-canvas'], pixelCache, strength);
+
+        if (effectMode) {
+            renderEffect(currentGame, previousGame, strength);
+        } else {
+            renderTiles(currentGame, loading);
         }
     }
 

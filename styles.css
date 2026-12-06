@@ -462,8 +462,26 @@ input[type="range"] {
     height: 100%;
 }
 
+.board canvas {
+    display: none;
+}
+
 .board[data-effect="blur"] img {
     filter: blur(calc(var(--strength) * 4cqw));
+}
+
+.board[data-effect="pixelate"] canvas {
+    display: block;
+    image-rendering: pixelated;
+}
+
+.board[data-effect="swirl"] canvas {
+    display: block;
+}
+
+.board[data-effect="pixelate"] img,
+.board[data-effect="swirl"] img {
+    visibility: hidden;
 }
 
 .board[data-effect="distort"] img {
@@ -472,18 +490,6 @@ input[type="range"] {
 
 .board[data-effect="zoom"] img {
     scale: calc(1 + var(--strength) * 9);
-}
-
-.board canvas {
-    display: none;
-}
-
-.board[data-effect="swirl"] canvas {
-    display: block;
-}
-
-.board[data-effect="swirl"] img {
-    visibility: hidden;
 }
 
 .tiles {

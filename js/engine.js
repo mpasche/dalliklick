@@ -22,7 +22,7 @@
 /**
  * Effect settings and reveal progress.
  * @typedef {Object} GameEffect
- * @property {"blur" | "distort" | "zoom" | "swirl"} type
+ * @property {"blur" | "pixelate" | "distort" | "swirl" | "zoom"} type
  * @property {number} steps
  * @property {number} remainingSteps
  */
@@ -50,7 +50,7 @@ const GameEngine = (() => {
     const MAX_EFFECT_STEPS = 50;
     const GameMode = Object.freeze({GRID: 'grid', EFFECT: 'effect'});
     const GridMode = Object.freeze({MANUAL: 'manual', RANDOM: 'random'});
-    const Effect = Object.freeze({BLUR: 'blur', DISTORT: 'distort', ZOOM: 'zoom', SWIRL: 'swirl'});
+    const Effect = Object.freeze({BLUR: 'blur', PIXELATE: 'pixelate', DISTORT: 'distort', SWIRL: 'swirl', ZOOM: 'zoom'});
     /** @typedef {"no-image" | "in-progress" | "completed"} GameState */
     const GameState = Object.freeze({NO_IMAGE: 'no-image', IN_PROGRESS: 'in-progress', COMPLETED: 'completed'});
 
