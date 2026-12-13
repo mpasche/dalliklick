@@ -51,8 +51,8 @@ const GameEngine = (() => {
     const GameMode = Object.freeze({GRID: 'grid', EFFECT: 'effect'});
     const GridMode = Object.freeze({MANUAL: 'manual', RANDOM: 'random'});
     const Effect = Object.freeze({BLUR: 'blur', PIXELATE: 'pixelate', DISTORT: 'distort', SWIRL: 'swirl', ZOOM: 'zoom'});
-    /** @typedef {"no-image" | "in-progress" | "completed"} GameState */
-    const GameState = Object.freeze({NO_IMAGE: 'no-image', IN_PROGRESS: 'in-progress', COMPLETED: 'completed'});
+    /** @typedef {"no-image" | "ready" | "in-progress" | "completed"} GameState */
+    const GameState = Object.freeze({NO_IMAGE: 'no-image', READY: 'ready', IN_PROGRESS: 'in-progress', COMPLETED: 'completed'});
 
     /**
      * @param {number} rows - Number of rows to allocate.
@@ -140,21 +140,49 @@ const GameEngine = (() => {
 
     /**
      * @param {Game} game
-     * @returns {boolean} Whether the game is fully revealed in its current mode.
+     * @returns {GameProgress} Revealed tiles or completed effect steps.
      */
-    function isComplete(game) {
-        if (game.mode === GameMode.EFFECT) {
-            return game.effect.remainingSteps === 0;
+    function gameProgress(game) {
+        const total = game.mode === GameMode.EFFECT
+            ? game.effect.steps
+            : game.grid.rows * game.grid.columns;
+        const remaining = game.mode === GameMode.EFFECT
+            ? game.effect.remainingSteps
+            : hiddenTiles(game).length;
+        return {completed: total - remaining, total};
+    }
+
+    /**
+     * @param {Game} game
+     * @returns {GameState} Game state based on its image and reveal progress.
+     */
+    function gameState(game) {
+        if (game.image === null) {
+            return GameState.NO_IMAGE;
         }
-        return !game.grid.hidden.some((row) => row.some((hidden) => hidden));
+        const {completed, total} = gameProgress(game);
+        switch (completed) {
+            case 0:
+                return GameState.READY;
+            case total:
+                return GameState.COMPLETED;
+            default:
+                return GameState.IN_PROGRESS;
+        }
     }
 
     /**
      * @param {Game} game
      * @returns {boolean} Whether an image is loaded and not fully revealed.
      */
-    function isInProgress(game) {
-        return game.image !== null && !isComplete(game);
+    function isPlayable(game) {
+        switch (gameState(game)) {
+            case GameState.READY:
+            case GameState.IN_PROGRESS:
+                return true;
+            default:
+                return false;
+        }
     }
 
     /**
@@ -170,35 +198,23 @@ const GameEngine = (() => {
      * @returns {boolean} Whether automatic reveal is running.
      */
     function isAutoRunning(game) {
-        return isAutomatic(game) && isInProgress(game) && !game.paused;
+        return isAutomatic(game) && isPlayable(game) && !game.paused;
     }
 
     /**
      * @param {Game} game
-     * @returns {GameState} Game state based on its image and reveal progress.
+     * @returns {boolean} Whether resetting the current mode would change progress or stop playback.
      */
-    function gameState(game) {
-        if (game.image === null) {
-            return GameState.NO_IMAGE;
+    function canReset(game) {
+        switch (gameState(game)) {
+            case GameState.READY:
+                return isAutoRunning(game);
+            case GameState.IN_PROGRESS:
+            case GameState.COMPLETED:
+                return true;
+            default:
+                return false;
         }
-        if (isComplete(game)) {
-            return GameState.COMPLETED;
-        }
-        return GameState.IN_PROGRESS;
-    }
-
-    /**
-     * @param {Game} game
-     * @returns {GameProgress} Revealed tiles or completed effect steps.
-     */
-    function gameProgress(game) {
-        const total = game.mode === GameMode.EFFECT
-            ? game.effect.steps
-            : game.grid.rows * game.grid.columns;
-        const remaining = game.mode === GameMode.EFFECT
-            ? game.effect.remainingSteps
-            : hiddenTiles(game).length;
-        return {completed: total - remaining, total};
     }
 
     /**
@@ -254,7 +270,10 @@ const GameEngine = (() => {
             return game;
         }
         const changed = {...game, mode, paused: true};
-        return {...changed, notification: isComplete(changed) ? Notification.info('message.image-revealed') : null};
+        const notification = gameState(changed) === GameState.COMPLETED
+            ? Notification.info('message.image-revealed')
+            : null;
+        return {...changed, notification};
     }
 
     /**
@@ -286,8 +305,7 @@ const GameEngine = (() => {
         if (gridMode === game.grid.mode && !game.notification?.error) {
             return game;
         }
-        return {...game, grid: {...game.grid, mode: gridMode}, paused: true,
-            notification: isComplete(game) ? Notification.info('message.image-revealed') : null};
+        return {...game, grid: {...game.grid, mode: gridMode}, paused: true, notification: null};
     }
 
     /**
@@ -302,8 +320,7 @@ const GameEngine = (() => {
         if (effect === game.effect.type && !game.notification?.error) {
             return game;
         }
-        return {...game, effect: {...game.effect, type: effect}, paused: true,
-            notification: isComplete(game) ? Notification.info('message.image-revealed') : null};
+        return {...game, effect: {...game.effect, type: effect}, paused: true, notification: null};
     }
 
     /**
@@ -320,12 +337,12 @@ const GameEngine = (() => {
         if (effectSteps === game.effect.steps && !game.notification?.error) {
             return game;
         }
-        const changed = {
+        return {
             ...game,
             effect: {...game.effect, steps: effectSteps, remainingSteps: effectSteps},
             paused: true,
+            notification: game.image ? Notification.info('message.image-reset') : null,
         };
-        return {...changed, notification: isComplete(changed) ? Notification.info('message.image-revealed') : null};
     }
 
     /**
@@ -341,8 +358,7 @@ const GameEngine = (() => {
         if (intervalSeconds === game.intervalSeconds && !game.notification?.error) {
             return game;
         }
-        return {...game, intervalSeconds,
-            notification: isComplete(game) ? Notification.info('message.image-revealed') : null};
+        return {...game, intervalSeconds, notification: null};
     }
 
     /**
@@ -350,7 +366,7 @@ const GameEngine = (() => {
      * @returns {Game} Game with automatic reveal toggled; unchanged if it cannot run.
      */
     function togglePause(game) {
-        if (!isAutomatic(game) || !isInProgress(game)) {
+        if (!isAutomatic(game) || !isPlayable(game)) {
             return game;
         }
         return {...game, paused: !game.paused, notification: null};
@@ -371,14 +387,17 @@ const GameEngine = (() => {
      * @returns {Game} Game with the tile revealed; unchanged if it cannot be revealed.
      */
     function revealTile(game, row, column) {
-        if (!isInProgress(game) || !isHidden(game, row, column)) {
+        if (!isPlayable(game) || !isHidden(game, row, column)) {
             return game;
         }
         const hidden = [...game.grid.hidden];
         hidden[row] = [...hidden[row]];
         hidden[row][column] = false;
         const changed = {...game, grid: {...game.grid, hidden}};
-        return {...changed, notification: isComplete(changed) ? Notification.info('message.image-revealed') : null};
+        const notification = gameState(changed) === GameState.COMPLETED
+            ? Notification.info('message.image-revealed')
+            : null;
+        return {...changed, notification};
     }
 
     /**
@@ -399,14 +418,15 @@ const GameEngine = (() => {
      * @returns {Game} Game advanced by one automatic reveal step; unchanged if it cannot advance.
      */
     function revealNext(game) {
-        if (!isAutomatic(game) || game.paused || !isInProgress(game)) {
+        if (!isAutomatic(game) || game.paused || !isPlayable(game)) {
             return game;
         }
         if (game.mode === GameMode.EFFECT) {
-            const changed = {
-                ...game, effect: {...game.effect, remainingSteps: game.effect.remainingSteps - 1},
-            };
-            return {...changed, notification: isComplete(changed) ? Notification.info('message.image-revealed') : null};
+            const changed = {...game, effect: {...game.effect, remainingSteps: game.effect.remainingSteps - 1}};
+            const notification = gameState(changed) === GameState.COMPLETED
+                ? Notification.info('message.image-revealed')
+                : null;
+            return {...changed, notification};
         }
         const tiles = hiddenTiles(game);
         const tile = tiles[Math.floor(Math.random() * tiles.length)];
@@ -423,7 +443,7 @@ const GameEngine = (() => {
             grid: {...game.grid, hidden: createGrid(game.grid.rows, game.grid.columns, true)},
             effect: {...game.effect, remainingSteps: game.effect.steps},
             paused: true,
-            notification: Notification.info('message.image-reset'),
+            notification: game.image ? Notification.info('message.image-reset') : null,
         };
     }
 
@@ -458,10 +478,11 @@ const GameEngine = (() => {
         columnLetter,
         tileLabel,
         isHidden,
+        gameProgress,
+        gameState,
         isAutomatic,
         isAutoRunning,
-        gameState,
-        gameProgress,
+        canReset,
         effectStrength,
         isValidImage,
         loadImage,

@@ -277,14 +277,12 @@
      */
     function renderTiles(game, loading) {
         const automatic = GameEngine.isAutomatic(game);
-        const inProgress = GameEngine.gameState(game) === GameEngine.GameState.IN_PROGRESS;
-
         for (const button of elements['tiles'].children) {
             const row = Number(button.dataset.row);
             const column = Number(button.dataset.column);
             const hidden = GameEngine.isHidden(game, row, column);
             button.classList.toggle('hidden', hidden);
-            button.disabled = loading || automatic || !inProgress || !hidden;
+            button.disabled = loading || automatic || !hidden;
         }
     }
 
@@ -346,7 +344,7 @@
             GameEngine.isAutoRunning(game) ? 'button.pause' : 'button.start');
 
         elements['reveal-button'].disabled = loading || completed;
-        elements['reset-button'].disabled = loading;
+        elements['reset-button'].disabled = loading || !GameEngine.canReset(game);
     }
 
     /**
