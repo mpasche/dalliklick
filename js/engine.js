@@ -260,20 +260,16 @@ const GameEngine = (() => {
     /**
      * @param {Game} game
      * @param {Game["mode"]} mode - Requested grid or effect mode.
-     * @returns {Game} Game in the selected mode, paused; invalid modes set an error.
+     * @returns {Game} Game reset with the new mode; invalid modes set an error.
      */
     function changeMode(game, mode) {
         if (!Object.values(GameMode).includes(mode)) {
             return {...game, notification: Notification.error('error.game-mode')};
         }
-        if (mode === game.mode && !game.notification?.error) {
+        if (mode === game.mode) {
             return game;
         }
-        const changed = {...game, mode, paused: true};
-        const notification = gameState(changed) === GameState.COMPLETED
-            ? Notification.info('message.image-revealed')
-            : null;
-        return {...changed, notification};
+        return resetGame({...game, mode});
     }
 
     /**
@@ -287,7 +283,7 @@ const GameEngine = (() => {
             !Number.isInteger(columns) || columns < 1 || columns > MAX_COLUMNS) {
             return {...game, notification: Notification.error('error.grid-size')};
         }
-        if (rows === game.grid.rows && columns === game.grid.columns && !game.notification?.error) {
+        if (rows === game.grid.rows && columns === game.grid.columns) {
             return game;
         }
         return resetGame({...game, grid: {...game.grid, rows, columns}});
@@ -302,7 +298,7 @@ const GameEngine = (() => {
         if (!Object.values(GridMode).includes(gridMode)) {
             return {...game, notification: Notification.error('error.grid-mode')};
         }
-        if (gridMode === game.grid.mode && !game.notification?.error) {
+        if (gridMode === game.grid.mode) {
             return game;
         }
         return {...game, grid: {...game.grid, mode: gridMode}, paused: true, notification: null};
@@ -317,7 +313,7 @@ const GameEngine = (() => {
         if (!Object.values(Effect).includes(effect)) {
             return {...game, notification: Notification.error('error.effect')};
         }
-        if (effect === game.effect.type && !game.notification?.error) {
+        if (effect === game.effect.type) {
             return game;
         }
         return {...game, effect: {...game.effect, type: effect}, paused: true, notification: null};
@@ -334,7 +330,7 @@ const GameEngine = (() => {
             effectSteps < MIN_EFFECT_STEPS || effectSteps > MAX_EFFECT_STEPS) {
             return {...game, notification: Notification.error('error.effect-steps')};
         }
-        if (effectSteps === game.effect.steps && !game.notification?.error) {
+        if (effectSteps === game.effect.steps) {
             return game;
         }
         return {
@@ -355,7 +351,7 @@ const GameEngine = (() => {
             intervalSeconds < 1 || intervalSeconds > MAX_INTERVAL) {
             return {...game, notification: Notification.error('error.interval')};
         }
-        if (intervalSeconds === game.intervalSeconds && !game.notification?.error) {
+        if (intervalSeconds === game.intervalSeconds) {
             return game;
         }
         return {...game, intervalSeconds, notification: null};
